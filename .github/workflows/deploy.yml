@@ -1,0 +1,62 @@
+name: ci-cd
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDC to Azure - no long-lived secrets in GitHub
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - name: Unit + contract tests
+        run: pytest -q tests/test_unit.py tests/test_contracts.py
+      - name: Secret scan (fail if a key looks committed)
+        run: "! grep -rEn '(AccountKey=|SharedAccessKey=|InstrumentationKey=[0-9a-f-]{36}|sk-[A-Za-z0-9]{20,})' --include='*.py' --include='*.yml' --include='*.js' --include='*.json' ."
+      - name: End-to-end scenarios against a local stack
+        run: |
+          python run_local.py > /tmp/stack.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:8000/health && break; sleep 2; done
+          python tests/e2e_scenarios.py
+      - if: failure()
+        run: tail -n 200 /tmp/stack.log; tail -n 50 data/runtime/logs/*.log || true
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production   # manual approval gate configured on the environment
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: az extension add -n containerapp --upgrade -y
+      - name: Write deploy.env from repository variables (no secrets - those come from Key Vault)
+        run: |
+          cat > infra/deploy.env <<EOT
+          RG=${{ vars.RG }}
+          LOCATION=${{ vars.LOCATION }}
+          ACR=${{ vars.ACR }}
+          ACA_ENV=${{ vars.ACA_ENV }}
+          KV=${{ vars.KV }}
+          AOAI_ENDPOINT=${{ vars.AOAI_ENDPOINT }}
+          SEARCH_ENDPOINT=${{ vars.SEARCH_ENDPOINT }}
+          PG_SERVER=${{ vars.PG_SERVER }}
+          EOT
+          sed -i 's/^ *//' infra/deploy.env
+      - run: TAG=${GITHUB_SHA::8} bash infra/deploy.sh
+      - name: Smoke test
+        run: |
+          URL=https://$(az containerapp show -g ${{ vars.RG }} -n ${{ vars.ACR }}-gateway --query properties.configuration.ingress.fqdn -o tsv)
+          curl -sf "$URL/health" && curl -sf "$URL/api/doctor_staff/v1/departments" > /dev/null

@@ -1,0 +1,191 @@
+# Phase 9 - run the whole platform in containers locally:
+#   docker compose up --build -d      then open http://localhost:8000
+#   python tests/e2e_scenarios.py http://localhost:8000
+# Postgres (one database per service), local broker (Service Bus stand-in) and an OpenTelemetry collector are included.
+x-common: &common
+  build: .
+  image: smart-hospital:local
+  env_file:
+    - path: .env
+      required: false
+  environment: &env
+    BROKER_URL: http://broker:8000
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    APPLICATIONINSIGHTS_CONNECTION_STRING: ""   # locally, telemetry goes to the collector
+    SVC_IDENTITY_URL: http://identity:8000
+    SVC_PATIENT_URL: http://patient:8000
+    SVC_DOCTOR_STAFF_URL: http://doctor-staff:8000
+    SVC_APPOINTMENT_URL: http://appointment:8000
+    SVC_EMR_URL: http://emr:8000
+    SVC_LAB_URL: http://lab:8000
+    SVC_PHARMACY_URL: http://pharmacy:8000
+    SVC_BILLING_URL: http://billing:8000
+    SVC_BED_WARD_URL: http://bed-ward:8000
+    SVC_NOTIFICATION_URL: http://notification:8000
+    SVC_BROKER_URL: http://broker:8000
+    SVC_AGENTS_URL: http://agents:8000
+    SVC_GATEWAY_URL: http://gateway:8000
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-localdev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/local/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 30
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infra/local/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+
+  identity:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: identity
+      OTEL_SERVICE_NAME: identity-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_identity
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  patient:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: patient
+      OTEL_SERVICE_NAME: patient-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_patient
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  doctor-staff:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: doctor_staff
+      OTEL_SERVICE_NAME: doctor-staff-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_doctor_staff
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  appointment:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: appointment
+      OTEL_SERVICE_NAME: appointment-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_appointment
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  emr:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: emr
+      OTEL_SERVICE_NAME: emr-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_emr
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  lab:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: lab
+      OTEL_SERVICE_NAME: lab-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_lab
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  pharmacy:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: pharmacy
+      OTEL_SERVICE_NAME: pharmacy-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_pharmacy
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  billing:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: billing
+      OTEL_SERVICE_NAME: billing-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_billing
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  bed-ward:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: bed_ward
+      OTEL_SERVICE_NAME: bed-ward-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_bed_ward
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  notification:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: notification
+      OTEL_SERVICE_NAME: notification-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_notification
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  broker:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: broker
+      OTEL_SERVICE_NAME: broker-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_broker
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  agents:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: agents
+      OTEL_SERVICE_NAME: agents-service
+      DATABASE_URL: postgresql+psycopg://postgres:${PG_PASSWORD:-localdev}@postgres:5432/sh_agents
+    depends_on:
+      postgres: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+
+  gateway:
+    <<: *common
+    environment:
+      <<: *env
+      SERVICE: gateway
+      OTEL_SERVICE_NAME: gateway-service
+    ports: ["8000:8000"]
+    depends_on: [identity, agents]
+
+volumes:
+  pgdata:

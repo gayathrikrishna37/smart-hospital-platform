@@ -1,0 +1,25 @@
+// ===== Dashboard 1: Platform health (App Insights / Log Analytics) =====
+// Request rate, error rate and p95 by service (cloud_RoleName = OTEL_SERVICE_NAME)
+requests
+| where timestamp > ago(1h)
+| summarize requests = count(), failed = countif(toint(resultCode) >= 500), p95_ms = percentile(duration, 95) by cloud_RoleName, bin(timestamp, 5m)
+| extend error_rate = round(100.0 * failed / requests, 2)
+| order by timestamp desc;
+
+// Availability SLO (99.5% non-5xx over 30 days) and error budget burn
+requests
+| where timestamp > ago(30d) and cloud_RoleName == "gateway-service"
+| summarize total = count(), bad = countif(toint(resultCode) >= 500)
+| extend availability = round(100.0 * (total - bad) / total, 3), budget_used_pct = round(100.0 * bad / (total * 0.005), 1);
+
+// Slowest operations (p95 > 800 ms SLO)
+requests
+| where timestamp > ago(1h)
+| summarize p50 = percentile(duration, 50), p95 = percentile(duration, 95), calls = count() by cloud_RoleName, name
+| where p95 > 800
+| order by p95 desc;
+
+// Dependency failures / circuit breaker
+dependencies
+| where timestamp > ago(1h) and success == false
+| summarize failures = count() by cloud_RoleName, target, resultCode, bin(timestamp, 5m);

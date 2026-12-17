@@ -1,0 +1,41 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "appInsightsResourceId": {
+   "type": "string",
+   "metadata": {
+    "description": "Resource ID of the Application Insights component"
+   }
+  },
+  "workbookDisplayName": {
+   "type": "string",
+   "defaultValue": "Smart Hospital - 1. Platform and Service Health"
+  },
+  "location": {
+   "type": "string",
+   "defaultValue": "[resourceGroup().location]"
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.Insights/workbooks",
+   "apiVersion": "2022-04-01",
+   "name": "[guid(resourceGroup().id, '01-platform-service-health')]",
+   "location": "[parameters('location')]",
+   "kind": "shared",
+   "properties": {
+    "displayName": "[parameters('workbookDisplayName')]",
+    "category": "workbook",
+    "sourceId": "[parameters('appInsightsResourceId')]",
+    "serializedData": "{\"version\": \"Notebook/1.0\", \"items\": [{\"type\": 1, \"name\": \"header\", \"content\": {\"json\": \"## CityCare Smart Hospital - 1. Platform and Service Health\\nAudience: SRE, on-call. Filter with **Time range** and **Service** above. Synthetic data only; telemetry carries no PHI.\"}}, {\"type\": 9, \"name\": \"parameters\", \"content\": {\"version\": \"KqlParameterItem/1.0\", \"style\": \"pills\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"parameters\": [{\"id\": \"412c905e-c578-5005-90ae-5e99367da7e0\", \"version\": \"KqlParameterItem/1.0\", \"name\": \"TimeRange\", \"label\": \"Time range\", \"type\": 4, \"isRequired\": true, \"value\": {\"durationMs\": 3600000}, \"typeSettings\": {\"allowCustom\": true, \"selectableValues\": [{\"durationMs\": 900000}, {\"durationMs\": 3600000}, {\"durationMs\": 14400000}, {\"durationMs\": 43200000}, {\"durationMs\": 86400000}, {\"durationMs\": 604800000}]}}, {\"id\": \"79b0e69a-72af-51e1-9cde-c0062a737cb4\", \"version\": \"KqlParameterItem/1.0\", \"name\": \"Service\", \"label\": \"Service\", \"type\": 2, \"multiSelect\": true, \"quote\": \"'\", \"delimiter\": \",\", \"isRequired\": true, \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"query\": \"union requests, traces | where timestamp {TimeRange} | distinct cloud_RoleName | where isnotempty(cloud_RoleName) | order by cloud_RoleName asc\", \"typeSettings\": {\"additionalResourceOptions\": [\"value::all\"], \"selectAllValue\": \"*\", \"showDefault\": false}, \"defaultValue\": \"value::all\", \"value\": [\"value::all\"]}]}}, {\"type\": 3, \"name\": \"q0\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"requests | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service}))\\n| summarize requests = count(), failed = countif(success == false), p95_ms = percentile(duration, 95) by cloud_RoleName\\n| extend failure_rate_pct = round(100.0 * failed / requests, 2)\\n| order by failure_rate_pct desc, p95_ms desc\", \"size\": 0, \"title\": \"Request rate, failure rate and p95 latency per service\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"q1\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"requests | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service})) | summarize requests = count() by cloud_RoleName, bin(timestamp, {TimeRange:grain})\", \"size\": 0, \"title\": \"Request rate per service\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"q2\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"requests | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service}))\\n| summarize total = count(), bad = countif(toint(resultCode) >= 500)\\n| extend availability_pct = round(100.0 * (total - bad) / total, 3), error_budget_used_pct = round(100.0 * bad / (total * 0.005), 1)\", \"size\": 0, \"title\": \"SLO: availability (non-5xx) and error budget - target 99.5%\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"tiles\"}}, {\"type\": 3, \"name\": \"q3\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"requests | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service})) | summarize p95_ms = percentile(duration, 95) by cloud_RoleName, bin(timestamp, {TimeRange:grain}) | extend slo_ms = 800\", \"size\": 0, \"title\": \"SLO: p95 latency per service vs 800 ms\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"q4\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"union requests, traces | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service}))\\n| summarize instances = dcount(cloud_RoleInstance), first_seen = min(timestamp), last_seen = max(timestamp) by cloud_RoleName\\n| extend restarts = instances - 1\", \"size\": 0, \"title\": \"Replicas and restarts per service (distinct instances seen)\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"q5\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"performanceCounters | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service}))\\n| summarize value = avg(value) by name, cloud_RoleName, bin(timestamp, {TimeRange:grain})\", \"size\": 0, \"title\": \"CPU and memory per service (performance counters)\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"q6\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"availabilityResults | where timestamp {TimeRange}\\n| summarize runs = count(), passed = countif(success == true), avg_ms = avg(duration) by name, location\\n| extend availability_pct = round(100.0 * passed / runs, 2)\", \"size\": 0, \"title\": \"Availability tests\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"q7\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"requests | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service}))\\n| summarize last_seen = max(timestamp), requests = count() by cloud_RoleName, version = application_Version, instance = cloud_RoleInstance\\n| order by cloud_RoleName asc, last_seen desc\", \"size\": 0, \"title\": \"Deployment revision per service\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"table\"}}, {\"type\": 1, \"name\": \"note8\", \"content\": {\"json\": \"**Application map:** Application Insights > *Application map* shows the gateway calling the 12 services and their dependencies, built from the same `requests` and `dependencies` telemetry.\"}}], \"fallbackResourceIds\": [], \"$schema\": \"https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json\"}"
+   }
+  }
+ ],
+ "outputs": {
+  "workbookId": {
+   "type": "string",
+   "value": "[resourceId('Microsoft.Insights/workbooks', guid(resourceGroup().id, '01-platform-service-health'))]"
+  }
+ }
+}

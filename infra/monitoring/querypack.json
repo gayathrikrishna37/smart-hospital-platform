@@ -1,0 +1,415 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "queryPackName": {
+   "type": "string",
+   "defaultValue": "qp-smart-hospital"
+  },
+  "location": {
+   "type": "string",
+   "defaultValue": "[resourceGroup().location]"
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks",
+   "apiVersion": "2019-09-01",
+   "name": "[parameters('queryPackName')]",
+   "location": "[parameters('location')]",
+   "properties": {}
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('7.10-1 Failure rate per service'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "7.10-1 Failure rate per service",
+    "body": "AppRequests\n| where TimeGenerated > ago(24h)\n| summarize total = count(), failed = countif(Success == false) by bin(TimeGenerated, 15m), AppRoleName\n| extend failure_rate = todouble(failed) / total\n| render timechart",
+    "description": "Smart Hospital - reference query (section 7.10)",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('7.10-2 p95 latency by operation'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "7.10-2 p95 latency by operation",
+    "body": "AppRequests\n| where TimeGenerated > ago(6h)\n| summarize p95_ms = percentile(DurationMs, 95), calls = count() by AppRoleName, Name\n| top 15 by p95_ms desc",
+    "description": "Smart Hospital - reference query (section 7.10)",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('7.10-3 Follow one business flow across services'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "7.10-3 Follow one business flow across services",
+    "body": "// replace the correlation id with the one shown in the UI toast / X-Correlation-ID header\nAppTraces\n| where tostring(Properties.correlation_id) == 'c-8841'\n| project TimeGenerated, AppRoleName, SeverityLevel, Message\n| order by TimeGenerated asc",
+    "description": "Smart Hospital - reference query (section 7.10)",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('7.10-4 Agent runs, blocks and approvals'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "7.10-4 Agent runs, blocks and approvals",
+    "body": "AppMetrics\n| where Name in ('sh.agent.runs', 'sh.agent.guardrail_blocks', 'sh.agent.approvals')\n| summarize total = sum(Sum) by Name, agent = tostring(Properties.agent), bin(TimeGenerated, 1h)",
+    "description": "Smart Hospital - reference query (section 7.10)",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('7.10-5 Forbidden access attempts by role'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "7.10-5 Forbidden access attempts by role",
+    "body": "AppTraces\n| where Message has 'access.denied' and TimeGenerated > ago(24h)\n| summarize attempts = count() by tostring(Properties.user_role), AppRoleName\n| order by attempts desc",
+    "description": "Smart Hospital - reference query (section 7.10)",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('7.10-6 Service Bus dead-letter messages'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "7.10-6 Service Bus dead-letter messages",
+    "body": "// platform metric (Service Bus mode); in local-broker mode use the sh.broker.dlq custom metric instead\nAzureMetrics\n| where ResourceProvider == 'MICROSOFT.SERVICEBUS' and MetricName == 'DeadletteredMessages'\n| summarize max_dead = max(Maximum) by bin(TimeGenerated, 5m), Resource",
+    "description": "Smart Hospital - reference query (section 7.10)",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-1 Slowest endpoints vs 800 ms SLO'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-1 Slowest endpoints vs 800 ms SLO",
+    "body": "AppRequests\n| where TimeGenerated > ago(1h)\n| summarize calls = count(), p50 = percentile(DurationMs, 50), p95 = percentile(DurationMs, 95) by AppRoleName, Name\n| where p95 > 800\n| order by p95 desc",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-2 Admission saga progress'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-2 Admission saga progress",
+    "body": "AppMetrics\n| where TimeGenerated > ago(24h) and Name in ('sh.events.published', 'sh.events.consumed')\n| where tostring(Properties.event_type) in ('PatientAdmitted', 'InvoiceGenerated', 'PatientDischarged')\n| summarize n = sum(Sum) by step = strcat(tostring(Properties.event_type), iff(Name endswith 'published', ' published', strcat(' consumed by ', tostring(Properties.service))))\n| order by step asc",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-3 Approvals waiting (AI drafts requested but not yet approved, rejected or expired)'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-3 Approvals waiting (AI drafts requested but not yet approved, rejected or expired)",
+    "body": "AppMetrics\n| where TimeGenerated > ago(24h) and Name == 'sh.agent.approvals'\n| extend agent = tostring(Properties.agent), outcome = tostring(Properties.outcome)\n| summarize requested = sumif(Sum, outcome == 'requested'), decided = sumif(Sum, outcome in ('approved', 'rejected', 'expired')) by agent\n| extend waiting = requested - decided\n| order by waiting desc",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-4 What failed in the last hour, where and why'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-4 What failed in the last hour, where and why",
+    "body": "AppTraces\n| where TimeGenerated > ago(1h) and SeverityLevel >= 3\n| summarize errors = count(), example = any(Message), last_seen = max(TimeGenerated) by AppRoleName, error_code = tostring(Properties.error_code)\n| order by errors desc",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-5 Critical lab alerts acknowledged late (> 5 min)'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-5 Critical lab alerts acknowledged late (> 5 min)",
+    "body": "AppMetrics\n| where TimeGenerated > ago(24h) and Name == 'sh.lab.critical_ack_ms'\n| summarize alerts = sum(ItemCount), late = sumif(ItemCount, Max > 300000), worst_ack_s = max(Max) / 1000 by bin(TimeGenerated, 1h)",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-6 LLM tokens and estimated cost per agent per day'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-6 LLM tokens and estimated cost per agent per day",
+    "body": "AppMetrics\n| where TimeGenerated > ago(7d) and Name == 'sh.llm.tokens'\n| extend agent = tostring(Properties.agent), kind = tostring(Properties.kind)\n| summarize tokens = sum(Sum) by agent, kind, day = bin(TimeGenerated, 1d)\n| extend est_usd = tokens * iff(kind == 'completion', 1.60, 0.40) / 1e6\n| summarize tokens = sum(tokens), est_usd = round(sum(est_usd), 4) by agent, day",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-7 Dead-lettered events and failed notifications to re-drive'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-7 Dead-lettered events and failed notifications to re-drive",
+    "body": "AppTraces\n| where TimeGenerated > ago(24h) and (Message contains 'event.dead_lettered' or Message contains 'notification.failed' or Message contains 'approval.expired')\n| project TimeGenerated, AppRoleName, Message, event_type = tostring(Properties.event_type), error_code = tostring(Properties.error_code), correlation_id = tostring(Properties.correlation_id)\n| order by TimeGenerated desc",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/queryPacks/queries",
+   "apiVersion": "2019-09-01",
+   "name": "[concat(parameters('queryPackName'), '/', guid('Own-8 PHI leak check (must be empty)'))]",
+   "dependsOn": [
+    "[resourceId('Microsoft.OperationalInsights/queryPacks', parameters('queryPackName'))]"
+   ],
+   "properties": {
+    "displayName": "Own-8 PHI leak check (must be empty)",
+    "body": "AppTraces\n| where TimeGenerated > ago(24h)\n| where Message matches regex @'\\+91-?\\d{5}' or Message matches regex @'[\\w.]+@[\\w.]+\\.(com|in|org)'\n| take 20",
+    "description": "Smart Hospital - own query",
+    "related": {
+     "categories": [
+      "applications",
+      "monitor"
+     ],
+     "resourceTypes": [
+      "microsoft.insights/components",
+      "microsoft.operationalinsights/workspaces"
+     ]
+    },
+    "tags": {
+     "labels": [
+      "smart-hospital"
+     ]
+    }
+   }
+  }
+ ]
+}

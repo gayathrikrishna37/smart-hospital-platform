@@ -1,0 +1,15 @@
+// ===== Dashboard 6: Business KPIs (billing, pharmacy, notifications) =====
+customMetrics
+| where timestamp > ago(7d) and name in ("sh.invoices.generated", "sh.prescriptions.issued", "sh.appointments.conflicts")
+| summarize value = sum(valueSum) by name, bin(timestamp, 1d);
+customMetrics
+| where timestamp > ago(24h) and name in ("sh.pharmacy.stock_low")
+| summarize value = sum(valueSum) by category = tostring(customDimensions.category);
+
+// Booking latency (end-to-end, includes slot lock)
+customMetrics
+| where timestamp > ago(24h) and name == "sh.booking.latency_ms"
+| summarize p50 = percentile(value, 50), p95 = percentile(value, 95);
+customMetrics
+| where timestamp > ago(24h) and name in ("sh.notifications.sent", "sh.notifications.failed", "sh.notifications.retried")
+| summarize value = sum(valueSum) by name, channel = tostring(customDimensions.channel), bin(timestamp, 1h);

@@ -1,0 +1,41 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "appInsightsResourceId": {
+   "type": "string",
+   "metadata": {
+    "description": "Resource ID of the Application Insights component"
+   }
+  },
+  "workbookDisplayName": {
+   "type": "string",
+   "defaultValue": "Smart Hospital - 2. API and Dependency Performance"
+  },
+  "location": {
+   "type": "string",
+   "defaultValue": "[resourceGroup().location]"
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.Insights/workbooks",
+   "apiVersion": "2022-04-01",
+   "name": "[guid(resourceGroup().id, '02-api-dependency-performance')]",
+   "location": "[parameters('location')]",
+   "kind": "shared",
+   "properties": {
+    "displayName": "[parameters('workbookDisplayName')]",
+    "category": "workbook",
+    "sourceId": "[parameters('appInsightsResourceId')]",
+    "serializedData": "{\"version\": \"Notebook/1.0\", \"items\": [{\"type\": 1, \"name\": \"header\", \"content\": {\"json\": \"## CityCare Smart Hospital - 2. API and Dependency Performance\\nAudience: Engineers. Filter with **Time range** and **Service** above. Synthetic data only; telemetry carries no PHI.\"}}, {\"type\": 9, \"name\": \"parameters\", \"content\": {\"version\": \"KqlParameterItem/1.0\", \"style\": \"pills\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"parameters\": [{\"id\": \"412c905e-c578-5005-90ae-5e99367da7e0\", \"version\": \"KqlParameterItem/1.0\", \"name\": \"TimeRange\", \"label\": \"Time range\", \"type\": 4, \"isRequired\": true, \"value\": {\"durationMs\": 3600000}, \"typeSettings\": {\"allowCustom\": true, \"selectableValues\": [{\"durationMs\": 900000}, {\"durationMs\": 3600000}, {\"durationMs\": 14400000}, {\"durationMs\": 43200000}, {\"durationMs\": 86400000}, {\"durationMs\": 604800000}]}}, {\"id\": \"79b0e69a-72af-51e1-9cde-c0062a737cb4\", \"version\": \"KqlParameterItem/1.0\", \"name\": \"Service\", \"label\": \"Service\", \"type\": 2, \"multiSelect\": true, \"quote\": \"'\", \"delimiter\": \",\", \"isRequired\": true, \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"query\": \"union requests, traces | where timestamp {TimeRange} | distinct cloud_RoleName | where isnotempty(cloud_RoleName) | order by cloud_RoleName asc\", \"typeSettings\": {\"additionalResourceOptions\": [\"value::all\"], \"selectAllValue\": \"*\", \"showDefault\": false}, \"defaultValue\": \"value::all\", \"value\": [\"value::all\"]}]}}, {\"type\": 3, \"name\": \"q0\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"requests | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service}))\\n| summarize calls = count(), p50 = percentile(duration, 50), p95 = percentile(duration, 95), p99 = percentile(duration, 99) by cloud_RoleName, name\\n| top 15 by p95 desc\", \"size\": 0, \"title\": \"Top slow operations (p50 / p95 / p99)\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"q1\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"traces | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service})) and isnotempty(tostring(customDimensions.error_code))\\n| summarize errors = count() by error_code = tostring(customDimensions.error_code), operation = tostring(customDimensions.operation), cloud_RoleName\\n| order by errors desc\", \"size\": 0, \"title\": \"Error codes by operation\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"q2\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"traces | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service})) and isnotempty(tostring(customDimensions.error_code)) | summarize count() by error_code = tostring(customDimensions.error_code), bin(timestamp, {TimeRange:grain})\", \"size\": 0, \"title\": \"Error codes over time\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"q3\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"dependencies | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service}))\\n| summarize calls = count(), failed = countif(success == false), p95_ms = percentile(duration, 95) by cloud_RoleName, target, type\\n| extend failure_rate_pct = round(100.0 * failed / calls, 2) | order by failed desc\", \"size\": 0, \"title\": \"Outbound dependency calls: failures and p95 by target\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"q4\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"dependencies | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service})) and type in~ (\\\"SQL\\\", \\\"postgresql\\\", \\\"sqlite\\\")\\n| summarize calls = count(), p95_ms = percentile(duration, 95) by cloud_RoleName, bin(timestamp, {TimeRange:grain})\", \"size\": 0, \"title\": \"Database query duration (SQL dependencies, if instrumented)\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"q5\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"customMetrics | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service})) and name in (\\\"sh.dependency.failures\\\", \\\"sh.circuit.opened\\\", \\\"sh.circuit.rejected\\\") | summarize value = sum(valueSum) by name, bin(timestamp, {TimeRange:grain})\", \"size\": 0, \"title\": \"Dependency failures and circuit-breaker events\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"q6\", \"customWidth\": \"50\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"customMetrics | where timestamp {TimeRange} and ('*' in ({Service}) or cloud_RoleName in ({Service})) and name in (\\\"sh.gateway.throttled\\\") | summarize throttled = sum(valueSum) by bin(timestamp, {TimeRange:grain})\", \"size\": 0, \"title\": \"Gateway throttling (rate limit)\", \"timeContextFromParameter\": \"TimeRange\", \"queryType\": 0, \"resourceType\": \"microsoft.insights/components\", \"visualization\": \"timechart\"}}, {\"type\": 1, \"name\": \"note7\", \"content\": {\"json\": \"**Redis hit rate:** not applicable - the platform uses no Redis cache (slot locking uses a database unique constraint). **DB connections:** read from the PostgreSQL server metrics (Azure Database for PostgreSQL > Metrics > Active connections) or `pg_stat_activity` on the VM.\"}}], \"fallbackResourceIds\": [], \"$schema\": \"https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json\"}"
+   }
+  }
+ ],
+ "outputs": {
+  "workbookId": {
+   "type": "string",
+   "value": "[resourceId('Microsoft.Insights/workbooks', guid(resourceGroup().id, '02-api-dependency-performance'))]"
+  }
+ }
+}

@@ -1,0 +1,28 @@
+// ===== Dashboard 2: Clinical operations (custom metrics, no PHI) =====
+customMetrics
+| where timestamp > ago(24h) and name in ("sh.appointments.booked", "sh.appointments.cancelled", "sh.appointments.noshow")
+| extend channel = tostring(customDimensions.channel), department = tostring(customDimensions.department)
+| summarize value = sum(valueSum) by name, department, bin(timestamp, 1h);
+
+// OPD wait time (check-in to consultation), p50/p95 by department
+customMetrics
+| where timestamp > ago(24h) and name == "sh.opd.wait_ms"
+| summarize p50_min = percentile(value, 50) / 60000, p95_min = percentile(value, 95) / 60000 by tostring(customDimensions.department);
+
+// Bed occupancy by ward (surge > 85%)
+customMetrics
+| where timestamp > ago(6h) and name == "sh.beds.occupancy_ratio"
+| summarize occupancy = round(100 * avg(value), 1) by ward = tostring(customDimensions.ward), bin(timestamp, 15m);
+
+// Critical lab alerts: sent vs acknowledged vs late; acknowledgement time SLO (< 300 s)
+customMetrics
+| where timestamp > ago(24h) and name == "sh.lab.critical_alerts"
+| summarize count_ = sum(valueSum) by status = tostring(customDimensions.status);
+customMetrics
+| where timestamp > ago(7d) and name == "sh.lab.critical_ack_ms"
+| summarize p50_s = percentile(value, 50) / 1000, p95_s = percentile(value, 95) / 1000, within_target_pct = round(100.0 * countif(value <= 300000) / count(), 1);
+
+// Lab turnaround (order to result)
+customMetrics
+| where timestamp > ago(24h) and name == "sh.lab.turnaround_ms"
+| summarize p50_min = percentile(value, 50) / 60000, p95_min = percentile(value, 95) / 60000;

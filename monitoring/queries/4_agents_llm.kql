@@ -1,0 +1,27 @@
+// ===== Dashboard 4: AI agents & LLM =====
+customMetrics
+| where timestamp > ago(24h) and name == "sh.agent.runs"
+| summarize runs = sum(valueSum) by agent = tostring(customDimensions.agent), status = tostring(customDimensions.status), bin(timestamp, 1h);
+
+// Agent latency and tool calls
+customMetrics
+| where timestamp > ago(24h) and name in ("sh.agent.duration_ms", "sh.llm.latency_ms", "sh.agent.approval_wait_ms")
+| summarize p50 = percentile(value, 50), p95 = percentile(value, 95) by name, agent = tostring(customDimensions.agent);
+customMetrics
+| where timestamp > ago(24h) and name == "sh.agent.tool_calls"
+| summarize calls = sum(valueSum) by tool = tostring(customDimensions.tool), status = tostring(customDimensions.status);
+
+// Token usage and cost guardrail (daily budget)
+customMetrics
+| where timestamp > ago(7d) and name == "sh.llm.tokens"
+| summarize tokens = sum(valueSum) by agent = tostring(customDimensions.agent), bin(timestamp, 1d);
+
+// Guardrail blocks (prompt injection, diagnosis requests, cross-patient access, red flags) and approvals
+customMetrics
+| where timestamp > ago(24h) and name in ("sh.agent.guardrail_blocks", "sh.agent.approvals")
+| summarize value = sum(valueSum) by name, rule = tostring(customDimensions.rule), outcome = tostring(customDimensions.outcome);
+
+// RAG and model call health
+customMetrics
+| where timestamp > ago(24h) and name in ("sh.rag.queries", "sh.rag.errors", "sh.llm.calls", "sh.llm.errors")
+| summarize value = sum(valueSum) by name;

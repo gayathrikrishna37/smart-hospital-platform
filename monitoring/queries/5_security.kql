@@ -1,0 +1,17 @@
+// ===== Dashboard 5: Security & audit (no PHI: patients appear only as hashed patient_ref) =====
+customMetrics
+| where timestamp > ago(24h) and name in ("sh.auth.failures", "sh.auth.forbidden", "sh.auth.logins", "sh.gateway.throttled")
+| summarize value = sum(valueSum) by name, reason = tostring(customDimensions.reason), role = tostring(customDimensions.role), bin(timestamp, 15m);
+
+// Access denied audit events (who tried what) - investigate spikes per role
+traces
+| where timestamp > ago(24h) and tobool(customDimensions.audit) == true and customDimensions.outcome == "denied"
+| project timestamp, cloud_RoleName, role = tostring(customDimensions.user_role), resource = tostring(customDimensions.resource),
+          action = tostring(customDimensions.event), patient_ref = tostring(customDimensions.patient_ref), correlation_id = tostring(customDimensions.correlation_id)
+| order by timestamp desc;
+
+// PHI leak check: should always return 0 rows (phone/email/name-like patterns in telemetry)
+traces
+| where timestamp > ago(24h)
+| where message matches regex @"\+91-?\d{5}" or message matches regex @"[\w.]+@[\w.]+\.(com|in|org)"
+| take 20;

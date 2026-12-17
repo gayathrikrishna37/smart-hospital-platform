@@ -1,0 +1,23 @@
+// ===== Dashboard 3: Messaging & workflow =====
+customMetrics
+| where timestamp > ago(1h) and name in ("sh.events.published", "sh.events.consumed", "sh.events.dead_lettered", "sh.events.duplicates", "sh.events.publish_failed")
+| summarize value = sum(valueSum) by name, event_type = tostring(customDimensions.event_type), bin(timestamp, 5m);
+
+// Outbox backlog per service (unpublished events) and broker queue age
+customMetrics
+| where timestamp > ago(30m) and name in ("sh.outbox.backlog", "sh.broker.oldest_age_s", "sh.broker.dlq")
+| summarize latest = arg_max(timestamp, value) by name, tostring(customDimensions.service), tostring(customDimensions.subscription);
+
+// Dead-letter / consume failure log lines with correlation id (trace an event end to end)
+traces
+| where timestamp > ago(24h) and customDimensions.event in ("event.dead_lettered", "event.consume_failed", "event.invalid", "event.publish_failed")
+| project timestamp, cloud_RoleName, event = tostring(customDimensions.event), error_code = tostring(customDimensions.error_code),
+          event_type = tostring(customDimensions.event_type), correlation_id = tostring(customDimensions.correlation_id)
+| order by timestamp desc;
+
+// Follow one business flow by correlation id across services
+let cid = "c-REPLACE_ME";
+union requests, dependencies, traces
+| where customDimensions.correlation_id == cid or operation_Id in ((requests | where customDimensions.correlation_id == cid | project operation_Id))
+| project timestamp, itemType, cloud_RoleName, name, message, resultCode, duration
+| order by timestamp asc;

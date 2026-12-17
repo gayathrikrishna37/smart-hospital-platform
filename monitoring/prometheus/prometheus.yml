@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+scrape_configs:
+  # All application metrics arrive via the OpenTelemetry collector's Prometheus exporter.
+  # honor_labels keeps job=<service>-service from the OTel resource.
+  - job_name: smart-hospital
+    honor_labels: true
+    static_configs:
+      - targets: ["otel-collector:8889"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

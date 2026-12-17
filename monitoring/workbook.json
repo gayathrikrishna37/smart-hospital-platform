@@ -1,0 +1,619 @@
+{
+ "version": "Notebook/1.0",
+ "items": [
+  {
+   "type": 1,
+   "content": {
+    "json": "# CityCare Smart Hospital - operations workbook\nSynthetic data only. Telemetry carries no names, contact details, clinical text or lab values."
+   }
+  },
+  {
+   "type": 11,
+   "content": {
+    "version": "LinkItem/1.0",
+    "style": "tabs",
+    "links": [
+     {
+      "id": "tab0",
+      "cellValue": "tab",
+      "linkTarget": "parameter",
+      "linkLabel": "Platform health (App Insights / Log Analytics)",
+      "subTarget": "tab0",
+      "style": "link"
+     },
+     {
+      "id": "tab1",
+      "cellValue": "tab",
+      "linkTarget": "parameter",
+      "linkLabel": "Clinical operations (custom metrics, no PHI)",
+      "subTarget": "tab1",
+      "style": "link"
+     },
+     {
+      "id": "tab2",
+      "cellValue": "tab",
+      "linkTarget": "parameter",
+      "linkLabel": "Messaging & workflow",
+      "subTarget": "tab2",
+      "style": "link"
+     },
+     {
+      "id": "tab3",
+      "cellValue": "tab",
+      "linkTarget": "parameter",
+      "linkLabel": "AI agents & LLM",
+      "subTarget": "tab3",
+      "style": "link"
+     },
+     {
+      "id": "tab4",
+      "cellValue": "tab",
+      "linkTarget": "parameter",
+      "linkLabel": "Security & audit (no PHI: patients appear only as hashed patient_ref)",
+      "subTarget": "tab4",
+      "style": "link"
+     },
+     {
+      "id": "tab5",
+      "cellValue": "tab",
+      "linkTarget": "parameter",
+      "linkLabel": "Business KPIs (billing, pharmacy, notifications)",
+      "subTarget": "tab5",
+      "style": "link"
+     }
+    ]
+   }
+  },
+  {
+   "type": 12,
+   "name": "tab0",
+   "content": {
+    "version": "NotebookGroup/1.0",
+    "groupType": "editable",
+    "items": [
+     {
+      "type": 3,
+      "name": "tab0-q0",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "requests\n| where timestamp > ago(1h)\n| summarize requests = count(), failed = countif(toint(resultCode) >= 500), p95_ms = percentile(duration, 95) by cloud_RoleName, bin(timestamp, 5m)\n| extend error_rate = round(100.0 * failed / requests, 2)\n| order by timestamp desc",
+       "size": 0,
+       "title": "Dashboard 1: Platform health (App Insights / Log Analytics)  Request rate, error rate and p95 by service (cloud_RoleName",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab0-q1",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "requests\n| where timestamp > ago(30d) and cloud_RoleName == \"gateway-service\"\n| summarize total = count(), bad = countif(toint(resultCode) >= 500)\n| extend availability = round(100.0 * (total - bad) / total, 3), budget_used_pct = round(100.0 * bad / (total * 0.005), 1)",
+       "size": 0,
+       "title": "Availability SLO (99.5% non-5xx over 30 days) and error budget burn",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab0-q2",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "requests\n| where timestamp > ago(1h)\n| summarize p50 = percentile(duration, 50), p95 = percentile(duration, 95), calls = count() by cloud_RoleName, name\n| where p95 > 800\n| order by p95 desc",
+       "size": 0,
+       "title": "Slowest operations (p95 > 800 ms SLO)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab0-q3",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "dependencies\n| where timestamp > ago(1h) and success == false\n| summarize failures = count() by cloud_RoleName, target, resultCode, bin(timestamp, 5m)",
+       "size": 0,
+       "title": "Dependency failures / circuit breaker",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     }
+    ]
+   },
+   "conditionalVisibility": {
+    "parameterName": "tab",
+    "comparison": "isEqualTo",
+    "value": "tab0"
+   }
+  },
+  {
+   "type": 12,
+   "name": "tab1",
+   "content": {
+    "version": "NotebookGroup/1.0",
+    "groupType": "editable",
+    "items": [
+     {
+      "type": 3,
+      "name": "tab1-q0",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name in (\"sh.appointments.booked\", \"sh.appointments.cancelled\", \"sh.appointments.noshow\")\n| extend channel = tostring(customDimensions.channel), department = tostring(customDimensions.department)\n| summarize value = sum(valueSum) by name, department, bin(timestamp, 1h)",
+       "size": 0,
+       "title": "Dashboard 2: Clinical operations (custom metrics, no PHI)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab1-q1",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name == \"sh.opd.wait_ms\"\n| summarize p50_min = percentile(value, 50) / 60000, p95_min = percentile(value, 95) / 60000 by tostring(customDimensions.department)",
+       "size": 0,
+       "title": "OPD wait time (check-in to consultation), p50/p95 by department",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab1-q2",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(6h) and name == \"sh.beds.occupancy_ratio\"\n| summarize occupancy = round(100 * avg(value), 1) by ward = tostring(customDimensions.ward), bin(timestamp, 15m)",
+       "size": 0,
+       "title": "Bed occupancy by ward (surge > 85%)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab1-q3",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name == \"sh.lab.critical_alerts\"\n| summarize count_ = sum(valueSum) by status = tostring(customDimensions.status)",
+       "size": 0,
+       "title": "Critical lab alerts: sent vs acknowledged vs late; acknowledgement time SLO (< 300 s)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab1-q4",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(7d) and name == \"sh.lab.critical_ack_ms\"\n| summarize p50_s = percentile(value, 50) / 1000, p95_s = percentile(value, 95) / 1000, within_target_pct = round(100.0 * countif(value <= 300000) / count(), 1)",
+       "size": 0,
+       "title": "Clinical operations (custom metrics, no PHI)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab1-q5",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name == \"sh.lab.turnaround_ms\"\n| summarize p50_min = percentile(value, 50) / 60000, p95_min = percentile(value, 95) / 60000",
+       "size": 0,
+       "title": "Lab turnaround (order to result)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     }
+    ]
+   },
+   "conditionalVisibility": {
+    "parameterName": "tab",
+    "comparison": "isEqualTo",
+    "value": "tab1"
+   }
+  },
+  {
+   "type": 12,
+   "name": "tab2",
+   "content": {
+    "version": "NotebookGroup/1.0",
+    "groupType": "editable",
+    "items": [
+     {
+      "type": 3,
+      "name": "tab2-q0",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(1h) and name in (\"sh.events.published\", \"sh.events.consumed\", \"sh.events.dead_lettered\", \"sh.events.duplicates\", \"sh.events.publish_failed\")\n| summarize value = sum(valueSum) by name, event_type = tostring(customDimensions.event_type), bin(timestamp, 5m)",
+       "size": 0,
+       "title": "Dashboard 3: Messaging & workflow",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab2-q1",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(30m) and name in (\"sh.outbox.backlog\", \"sh.broker.oldest_age_s\", \"sh.broker.dlq\")\n| summarize latest = arg_max(timestamp, value) by name, tostring(customDimensions.service), tostring(customDimensions.subscription)",
+       "size": 0,
+       "title": "Outbox backlog per service (unpublished events) and broker queue age",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab2-q2",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "traces\n| where timestamp > ago(24h) and customDimensions.event in (\"event.dead_lettered\", \"event.consume_failed\", \"event.invalid\", \"event.publish_failed\")\n| project timestamp, cloud_RoleName, event = tostring(customDimensions.event), error_code = tostring(customDimensions.error_code),\n          event_type = tostring(customDimensions.event_type), correlation_id = tostring(customDimensions.correlation_id)\n| order by timestamp desc",
+       "size": 0,
+       "title": "Dead-letter / consume failure log lines with correlation id (trace an event end to end)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab2-q4",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "union requests, dependencies, traces\n| where customDimensions.correlation_id == cid or operation_Id in ((requests | where customDimensions.correlation_id == cid | project operation_Id))\n| project timestamp, itemType, cloud_RoleName, name, message, resultCode, duration\n| order by timestamp asc",
+       "size": 0,
+       "title": "Messaging & workflow",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     }
+    ]
+   },
+   "conditionalVisibility": {
+    "parameterName": "tab",
+    "comparison": "isEqualTo",
+    "value": "tab2"
+   }
+  },
+  {
+   "type": 12,
+   "name": "tab3",
+   "content": {
+    "version": "NotebookGroup/1.0",
+    "groupType": "editable",
+    "items": [
+     {
+      "type": 3,
+      "name": "tab3-q0",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name == \"sh.agent.runs\"\n| summarize runs = sum(valueSum) by agent = tostring(customDimensions.agent), status = tostring(customDimensions.status), bin(timestamp, 1h)",
+       "size": 0,
+       "title": "Dashboard 4: AI agents & LLM",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab3-q1",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name in (\"sh.agent.duration_ms\", \"sh.llm.latency_ms\", \"sh.agent.approval_wait_ms\")\n| summarize p50 = percentile(value, 50), p95 = percentile(value, 95) by name, agent = tostring(customDimensions.agent)",
+       "size": 0,
+       "title": "Agent latency and tool calls",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab3-q2",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name == \"sh.agent.tool_calls\"\n| summarize calls = sum(valueSum) by tool = tostring(customDimensions.tool), status = tostring(customDimensions.status)",
+       "size": 0,
+       "title": "AI agents & LLM",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab3-q3",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(7d) and name == \"sh.llm.tokens\"\n| summarize tokens = sum(valueSum) by agent = tostring(customDimensions.agent), bin(timestamp, 1d)",
+       "size": 0,
+       "title": "Token usage and cost guardrail (daily budget)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab3-q4",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name in (\"sh.agent.guardrail_blocks\", \"sh.agent.approvals\")\n| summarize value = sum(valueSum) by name, rule = tostring(customDimensions.rule), outcome = tostring(customDimensions.outcome)",
+       "size": 0,
+       "title": "Guardrail blocks (prompt injection, diagnosis requests, cross-patient access, red flags) and approvals",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab3-q5",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name in (\"sh.rag.queries\", \"sh.rag.errors\", \"sh.llm.calls\", \"sh.llm.errors\")\n| summarize value = sum(valueSum) by name",
+       "size": 0,
+       "title": "RAG and model call health",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     }
+    ]
+   },
+   "conditionalVisibility": {
+    "parameterName": "tab",
+    "comparison": "isEqualTo",
+    "value": "tab3"
+   }
+  },
+  {
+   "type": 12,
+   "name": "tab4",
+   "content": {
+    "version": "NotebookGroup/1.0",
+    "groupType": "editable",
+    "items": [
+     {
+      "type": 3,
+      "name": "tab4-q0",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name in (\"sh.auth.failures\", \"sh.auth.forbidden\", \"sh.auth.logins\", \"sh.gateway.throttled\")\n| summarize value = sum(valueSum) by name, reason = tostring(customDimensions.reason), role = tostring(customDimensions.role), bin(timestamp, 15m)",
+       "size": 0,
+       "title": "Dashboard 5: Security & audit (no PHI: patients appear only as hashed patient_ref)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab4-q1",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "traces\n| where timestamp > ago(24h) and tobool(customDimensions.audit) == true and customDimensions.outcome == \"denied\"\n| project timestamp, cloud_RoleName, role = tostring(customDimensions.user_role), resource = tostring(customDimensions.resource),\n          action = tostring(customDimensions.event), patient_ref = tostring(customDimensions.patient_ref), correlation_id = tostring(customDimensions.correlation_id)\n| order by timestamp desc",
+       "size": 0,
+       "title": "Access denied audit events (who tried what) - investigate spikes per role",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab4-q2",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "traces\n| where timestamp > ago(24h)\n| where message matches regex @\"\\+91-?\\d{5}\" or message matches regex @\"[\\w.]+@[\\w.]+\\.(com|in|org)\"\n| take 20",
+       "size": 0,
+       "title": "PHI leak check: should always return 0 rows (phone/email/name-like patterns in telemetry)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     }
+    ]
+   },
+   "conditionalVisibility": {
+    "parameterName": "tab",
+    "comparison": "isEqualTo",
+    "value": "tab4"
+   }
+  },
+  {
+   "type": 12,
+   "name": "tab5",
+   "content": {
+    "version": "NotebookGroup/1.0",
+    "groupType": "editable",
+    "items": [
+     {
+      "type": 3,
+      "name": "tab5-q0",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(7d) and name in (\"sh.invoices.generated\", \"sh.prescriptions.issued\", \"sh.appointments.conflicts\")\n| summarize value = sum(valueSum) by name, bin(timestamp, 1d)",
+       "size": 0,
+       "title": "Dashboard 6: Business KPIs (billing, pharmacy, notifications)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab5-q1",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name in (\"sh.pharmacy.stock_low\")\n| summarize value = sum(valueSum) by category = tostring(customDimensions.category)",
+       "size": 0,
+       "title": "Business KPIs (billing, pharmacy, notifications)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab5-q2",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name == \"sh.booking.latency_ms\"\n| summarize p50 = percentile(value, 50), p95 = percentile(value, 95)",
+       "size": 0,
+       "title": "Booking latency (end-to-end, includes slot lock)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "table",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     },
+     {
+      "type": 3,
+      "name": "tab5-q3",
+      "content": {
+       "version": "KqlItem/1.0",
+       "query": "customMetrics\n| where timestamp > ago(24h) and name in (\"sh.notifications.sent\", \"sh.notifications.failed\", \"sh.notifications.retried\")\n| summarize value = sum(valueSum) by name, channel = tostring(customDimensions.channel), bin(timestamp, 1h)",
+       "size": 0,
+       "title": "Business KPIs (billing, pharmacy, notifications)",
+       "queryType": 0,
+       "resourceType": "microsoft.insights/components",
+       "visualization": "timechart",
+       "timeContext": {
+        "durationMs": 86400000
+       }
+      },
+      "customWidth": "50"
+     }
+    ]
+   },
+   "conditionalVisibility": {
+    "parameterName": "tab",
+    "comparison": "isEqualTo",
+    "value": "tab5"
+   }
+  }
+ ],
+ "fallbackResourceIds": [],
+ "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}
