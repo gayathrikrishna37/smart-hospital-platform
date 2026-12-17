@@ -1,0 +1,37 @@
+# Filebeat: ship the Smart Hospital containers' stdout logs to Elasticsearch.
+filebeat.inputs:
+  - type: container
+    format: docker            # Docker json-file logs (not CRI)
+    paths: ["/var/lib/docker/containers/*/*.log"]
+    processors:
+      - add_docker_metadata: { host: "unix:///var/run/docker.sock" }
+      # keep only this compose project's app + platform containers (not the ELK stack itself)
+      - drop_event:
+          when:
+            or:
+              - not: { equals: { container.labels.com_docker_compose_project: "smart-hospital" } }
+              - equals: { container.labels.com_docker_compose_service: "elasticsearch" }
+              - equals: { container.labels.com_docker_compose_service: "kibana" }
+              - equals: { container.labels.com_docker_compose_service: "filebeat" }
+              - equals: { container.labels.com_docker_compose_service: "otel-collector" }   # telemetry debug output, not app logs
+              - equals: { container.labels.com_docker_compose_service: "grafana" }
+              - equals: { container.labels.com_docker_compose_service: "prometheus" }
+      # app logs are one JSON object per line -> fields under app.* (service, level, event, correlation_id, error_code ...)
+      - decode_json_fields:
+          fields: ["message"]
+          target: "app"
+          max_depth: 2
+          add_error_key: false
+      - rename:
+          fields: [{ from: "container.labels.com_docker_compose_service", to: "compose_service" }]
+          ignore_missing: true
+          fail_on_error: false
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  username: elastic
+  password: "${ELASTIC_PASSWORD}"
+
+setup.ilm.enabled: true
+logging.level: warning
+logging.metrics.enabled: false   # Filebeat self-metrics need extra container privileges; not needed

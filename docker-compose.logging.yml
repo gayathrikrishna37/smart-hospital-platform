@@ -1,0 +1,71 @@
+# Logging add-on: ELK (Elasticsearch + Kibana + Filebeat), images from Docker Hub.
+# Run together with the app (and optionally monitoring):
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.logging.yml up -d
+# Flow: every container writes JSON logs to stdout -> Filebeat (reads Docker's log files) -> Elasticsearch -> Kibana
+# Needs ELASTIC_PASSWORD and KIBANA_SYSTEM_PASSWORD in .env. Kibana login: elastic / ELASTIC_PASSWORD.
+services:
+  elasticsearch:
+    image: elasticsearch:8.17.0
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?set ELASTIC_PASSWORD in .env}
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"     # local only
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -u elastic:$$ELASTIC_PASSWORD localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      retries: 30
+    mem_limit: 2g
+    restart: unless-stopped
+
+  kibana:
+    image: kibana:8.17.0
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD:?set KIBANA_SYSTEM_PASSWORD in .env}
+      TELEMETRY_OPTIN: "false"
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    mem_limit: 1g
+    restart: unless-stopped
+
+  filebeat:
+    image: elastic/filebeat:8.17.0
+    user: root                      # needs to read Docker's log files
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+    volumes:
+      - ./monitoring/elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat-data:/usr/share/filebeat/data
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    restart: unless-stopped
+
+  # one-shot: sets the kibana_system password, then imports the data view, saved searches and dashboard
+  elk-setup:
+    image: curlimages/curl:8.11.1
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_SYSTEM_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+    volumes:
+      - ./monitoring/elk:/elk:ro
+    entrypoint: ["sh", "/elk/setup.sh"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    restart: "no"
+
+volumes:
+  es-data:
+  filebeat-data:

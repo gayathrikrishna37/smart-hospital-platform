@@ -175,3 +175,25 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 Alerts (Grafana-managed, routed to Slack): 5xx rate > 5%, clinical p95 > 800 ms, a service stops reporting (< 13),
 dead-letter queue > 0, ward occupancy > 85%, LLM errors, > 10 failed logins in 5 min.
 Drill: send 11+ wrong-password logins -> "Burst of failed logins" fires within ~2 minutes.
+
+## Centralised logging with ELK (Docker Hub images)
+
+```
+containers (JSON logs on stdout) --> Filebeat --> Elasticsearch --> Kibana
+```
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.logging.yml up -d
+```
+
+| What | Where |
+|---|---|
+| Kibana (login `elastic` / `ELASTIC_PASSWORD` from `.env`) | http://<host>:5601 - dashboard **Smart Hospital - Logs overview** |
+| Elasticsearch (bound to localhost) | http://localhost:9200 |
+| Filebeat config | `monitoring/elk/filebeat.yml` (app JSON fields under `app.*`: service, level, event, error_code, correlation_id, user_role ...) |
+| Saved searches + dashboard | `monitoring/elk/build_kibana_objects.py` -> `kibana-objects.ndjson`, imported by the one-shot `elk-setup` container |
+
+Saved searches: all service logs; errors and warnings (what failed, where, why); security (access denied + audit);
+messaging failures (dead-lettered, consume/publish failed, notifications); AI agents and LLM; follow one request by
+`app.correlation_id` (the id shown in UI error toasts and the `X-Correlation-ID` header).
+Logs carry no names, contacts, clinical text or lab values - patients appear only as a hashed `patient_ref`.

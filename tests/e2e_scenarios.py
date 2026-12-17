@@ -104,6 +104,7 @@ ds = call("POST", "/api/agents/v1/documentation/draft", H["doctor"], json={"enco
 check("discharge summary draft with sources", ds["approval_id"] and ds["sources"])
 call("POST", f"/api/agents/v1/approvals/{ds['approval_id']}/decide", H["doctor"], json={"decision": "approve", "edited_text": ds["reply"] + "\nEdited by doctor."})
 call("POST", f"/api/bed_ward/v1/admissions/{adm['id']}/discharge", H["nurse"])
+call("PUT", f"/api/bed_ward/v1/beds/{adm['bed_id']}", H["nurse"], json={"status": "available"})  # housekeeping done: keeps the test repeatable
 ipd_inv = wait_for(lambda: [i for i in call("GET", "/api/billing/v1/invoices?patient_id=P-1002", H["billing"]) if i["type"] == "ipd"], "ipd invoice")[0]
 pc = call("POST", "/api/agents/v1/billing/precheck", H["billing"], json={"invoice_id": ipd_inv["id"]})
 check("claim pre-check lists missing items", not pc["data"]["ready"] and pc["data"]["findings"])

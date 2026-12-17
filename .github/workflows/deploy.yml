@@ -55,9 +55,10 @@ jobs:
             for i in $(seq 1 60); do curl -sf -X POST localhost:8000/api/identity/v1/auth/login -H 'content-type: application/json' -d '{"username":"admin","password":"Pass@123"}' >/dev/null && break; sleep 3; done
             docker compose ps --format '{{.Name}} {{.Status}}'
       - name: Smoke test from outside
+        timeout-minutes: 3
         run: |
-          curl -sf --retry 10 --retry-delay 5 --retry-all-errors http://${{ secrets.VM_HOST }}:8000/health
-          curl -sf -o /dev/null http://${{ secrets.VM_HOST }}:8000/
+          curl -sf --connect-timeout 5 --max-time 10 --retry 6 --retry-delay 5 --retry-all-errors http://${{ secrets.VM_HOST }}:8000/health
+          curl -sf --max-time 10 -o /dev/null http://${{ secrets.VM_HOST }}:8000/
 
   deploy:
     needs: test
