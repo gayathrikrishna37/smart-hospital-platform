@@ -31,6 +31,34 @@ jobs:
       - if: failure()
         run: tail -n 200 /tmp/stack.log; tail -n 50 data/runtime/logs/*.log || true
 
+  deploy-vm:
+    # CD: single-server deployment (docker compose on an Azure VM) after the tests pass.
+    # Repository secrets needed: VM_HOST, VM_USER, VM_PASSWORD.  The VM keeps its own .env (never in Git).
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Pull, rebuild and restart on the VM
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          password: ${{ secrets.VM_PASSWORD }}
+          command_timeout: 20m
+          script: |
+            set -e
+            cd ~/smart-hospital
+            git fetch --quiet origin main && git reset --hard origin/main
+            docker compose build gateway
+            docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --remove-orphans
+            for i in $(seq 1 60); do curl -sf -X POST localhost:8000/api/identity/v1/auth/login -H 'content-type: application/json' -d '{"username":"admin","password":"Pass@123"}' >/dev/null && break; sleep 3; done
+            docker compose ps --format '{{.Name}} {{.Status}}'
+      - name: Smoke test from outside
+        run: |
+          curl -sf --retry 10 --retry-delay 5 --retry-all-errors http://${{ secrets.VM_HOST }}:8000/health
+          curl -sf -o /dev/null http://${{ secrets.VM_HOST }}:8000/
+
   deploy:
     needs: test
     # Azure Container Apps deployment - only when the repository variable DEPLOY_TARGET is set to 'aca'
