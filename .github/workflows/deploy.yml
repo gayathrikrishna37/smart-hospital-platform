@@ -20,18 +20,22 @@ jobs:
       - name: Unit + contract tests
         run: pytest -q tests/test_unit.py tests/test_contracts.py
       - name: Secret scan (fail if a key looks committed)
-        run: "! grep -rEn '(AccountKey=|SharedAccessKey=|InstrumentationKey=[0-9a-f-]{36}|sk-[A-Za-z0-9]{20,})' --include='*.py' --include='*.yml' --include='*.js' --include='*.json' ."
+        run: "! grep -rEn '(AccountKey=|SharedAccessKey=|InstrumentationKey=[0-9a-f-]{36}|sk-[A-Za-z0-9]{20,})' --include='*.py' --include='*.yml' --include='*.js' --include='*.json' --exclude-dir=.github --exclude-dir=.git ."
       - name: End-to-end scenarios against a local stack
         run: |
           python run_local.py > /tmp/stack.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf localhost:8000/health && break; sleep 2; done
+          # wait until the services behind the gateway are ready (login works), not just the gateway itself
+          for i in $(seq 1 90); do curl -sf -X POST localhost:8000/api/identity/v1/auth/login -H 'content-type: application/json' -d '{"username":"admin","password":"Pass@123"}' >/dev/null && break; sleep 2; done
+          sleep 10
           python tests/e2e_scenarios.py
       - if: failure()
         run: tail -n 200 /tmp/stack.log; tail -n 50 data/runtime/logs/*.log || true
 
   deploy:
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Azure Container Apps deployment - only when the repository variable DEPLOY_TARGET is set to 'aca'
+    # (the current deployment is docker compose on a single VM, see README)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_TARGET == 'aca'
     runs-on: ubuntu-latest
     environment: production   # manual approval gate configured on the environment
     steps:
